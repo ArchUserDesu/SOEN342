@@ -12,6 +12,7 @@ public final class Appointment {
     private String arrivalStatus = "NOT_ARRIVED";
     private final Patient patient;
     private AppointmentSlot slot;
+    private Referral referral; 
 
     public Appointment(String appointmentId, Patient patient, String serviceType,
                        LocalDateTime dateTime, AppointmentSlot slot) {
@@ -42,4 +43,11 @@ public final class Appointment {
     public String arrivalStatus() { return arrivalStatus; }
     public Patient patient() { return patient; }
     public AppointmentSlot slot() { return slot; }
+    public Referral referral() { return referral; }
+    public void attachReferral(Referral referral) {
+        if (referral != null && !patient.patientId().equals(referral.patient().patientId())) {
+            throw new IllegalArgumentException("Referral must belong to the same patient");
+        }
+        this.referral = referral;
+    }
 }
