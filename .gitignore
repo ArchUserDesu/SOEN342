@@ -4,3 +4,5 @@
 /iteration2/poc/target/
 .DS_Store
 *.class
+# Maven build output
+target/
