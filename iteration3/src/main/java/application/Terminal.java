@@ -190,6 +190,22 @@ public final class Terminal {
         throw new IllegalStateException("Appointment not found");
     }
 
+    // cancel an appointment and release its slot
+    public Appointment cancelAppointment(String appointmentId) {
+        Appointment appointment = findAppointment(appointmentId);
+
+        if (appointment.status().equals("CANCELLED")) {
+            throw new IllegalStateException("Appointment is already cancelled");
+        }
+
+        if (appointment.status().equals("COMPLETED")) {
+            throw new IllegalStateException("A completed appointment cannot be cancelled");
+        }
+
+        appointment.cancel();
+        return appointment;
+    }
+
     // find professional by ID
     private HealthcareProfessional findProfessional(String professionalId) {
         for (HealthcareProfessional p : professionals) {

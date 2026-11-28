@@ -29,6 +29,7 @@ public class Main {
             System.out.println("5. Create a referral");
             System.out.println("6. Attach a referral to an appointment");
             System.out.println("7. List all appointments");
+            System.out.println("8. Cancel an appointment");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -41,6 +42,7 @@ public class Main {
                     case "5": createReferral(terminal, input); break;
                     case "6": attachReferral(terminal, input); break;
                     case "7": listAppointments(terminal); break;
+                    case "8": cancelAppointment(terminal, input); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -195,5 +197,14 @@ public class Main {
                     + " | " + a.status()
                     + (a.referral() != null ? " | " + a.referral().referralId() : ""));
         }
+    }
+
+    // cancel an existing appointment 
+    private static void cancelAppointment(Terminal terminal, Scanner input) {
+        System.out.print("Appointment ID to cancel: ");
+        String appointmentId = input.nextLine().trim();
+
+        Appointment cancelled = terminal.cancelAppointment(appointmentId);
+        System.out.println(cancelled.appointmentId() + " is now " + cancelled.status());
     }
 }
