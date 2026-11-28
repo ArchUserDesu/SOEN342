@@ -1,5 +1,6 @@
 import application.Terminal;
 import domain.model.*;
+import infrastructure.ICal4jCalendarGateway;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -17,6 +18,9 @@ public class Main {
                 List.of(patient), new ArrayList<>(), new ArrayList<>(),
                 List.of(new Resource(1)));
 
+        // configure the calendar export gateway
+        terminal.setCalendarGateway(new ICal4jCalendarGateway());
+
         Scanner input = new Scanner(System.in);
 
         boolean running = true;
@@ -30,6 +34,7 @@ public class Main {
             System.out.println("6. Attach a referral to an appointment");
             System.out.println("7. List all appointments");
             System.out.println("8. Cancel an appointment");
+            System.out.println("9. Export appointments to iCalendar (.ics)");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -43,6 +48,7 @@ public class Main {
                     case "6": attachReferral(terminal, input); break;
                     case "7": listAppointments(terminal); break;
                     case "8": cancelAppointment(terminal, input); break;
+                    case "9": exportICal(terminal, input); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -206,5 +212,50 @@ public class Main {
 
         Appointment cancelled = terminal.cancelAppointment(appointmentId);
         System.out.println(cancelled.appointmentId() + " is now " + cancelled.status());
+    }
+
+    // export appointments to an iCalendar file
+    private static void exportICal(Terminal terminal, Scanner input) {
+        System.out.print("Export by (1 = professional, 2 = patient, 3 = referral type): ");
+        String choice = input.nextLine().trim();
+
+        String mode;
+        String prompt;
+
+        switch (choice) {
+            case "1":
+                mode = "PROFESSIONAL";
+                prompt = "Professional ID: ";
+                break;
+            case "2":
+                mode = "PATIENT";
+                prompt = "Patient ID: ";
+                break;
+            case "3":
+                mode = "REFERRAL";
+                prompt = "Referral type (e.g. specialty name): ";
+                break;
+            default:
+                System.out.println("Invalid choice.");
+                return;
+        }
+
+        System.out.print(prompt);
+        String key = input.nextLine().trim();
+
+        System.out.print("Start date yyyy-MM-dd (blank = today): ");
+        String fromText = input.nextLine().trim();
+        LocalDate from = fromText.isBlank() ? null : LocalDate.parse(fromText);
+
+        System.out.print("File to write (e.g. appointments.ics): ");
+        String path = input.nextLine().trim();
+
+        int count = terminal.exportAppointmentsToICal(mode, key, from, path);
+
+        if (count == 0){
+            System.out.println("No matching appointments. No file created.");
+        } else {
+            System.out.println("Exported " + count + " appointment(s) to " + path);
+        }
     }
 }

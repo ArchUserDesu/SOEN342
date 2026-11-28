@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import domain.gateway.CalendarExportGateway;
 
 public final class Terminal {
     private Appointment selectedAppointment;
@@ -19,6 +20,7 @@ public final class Terminal {
     private final List<Schedule> schedules;
     private final List<Resource> resources;
     private List<String> lastImportErrors = new ArrayList<>();
+    private CalendarExportService calendarExportService;
 
     public Terminal(List<Patient> patients, List<HealthcareProfessional> professionals,
                     List<Schedule> schedules, List<Resource> resources) {
@@ -204,6 +206,30 @@ public final class Terminal {
 
         appointment.cancel();
         return appointment;
+    }
+
+    // configure the calendar export gateway
+    public void setCalendarGateway(CalendarExportGateway gateway) {
+        this.calendarExportService = new CalendarExportService(gateway);
+    }
+
+    // export appointments based on the selected filter
+    public int exportAppointmentsToICal(String mode, String key,
+                                        LocalDate from, String path) {
+        if (calendarExportService == null) {
+            throw new IllegalStateException("No calendar gateway configured");
+        }
+
+        switch (mode.toUpperCase()) {
+            case "PROFESSIONAL":
+                return calendarExportService.exportForProfessional(appointments, key, from, path);
+            case "PATIENT":
+                return calendarExportService.exportForPatient(appointments, key, from, path);
+            case "REFERRAL":
+                return calendarExportService.exportForReferralType(appointments, key, from, path);
+            default:
+                throw new IllegalArgumentException("Unknown export mode: " + mode);
+        }
     }
 
     // find professional by ID
