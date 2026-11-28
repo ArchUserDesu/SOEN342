@@ -26,6 +26,9 @@ public class Main {
             System.out.println("2. Search availability");
             System.out.println("3. Import availabilities from CSV");
             System.out.println("4. Export availabilities to CSV");
+            System.out.println("5. Create a referral");
+            System.out.println("6. Attach a referral to an appointment");
+            System.out.println("7. List all appointments");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -35,6 +38,9 @@ public class Main {
                     case "2": searchAvailability(terminal, input); break;
                     case "3": importCsv(terminal, input); break;
                     case "4": exportCsv(terminal, input); break;
+                    case "5": createReferral(terminal, input); break;
+                    case "6": attachReferral(terminal, input); break;
+                    case "7": listAppointments(terminal); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -134,6 +140,60 @@ public class Main {
                     slot.schedule().professional().getDisplayName()
                     + " | " + slot.startTime()
                     + " - " + slot.endTime().toLocalTime());
+        }
+    }
+
+    // create a referral
+    private static void createReferral(Terminal terminal, Scanner input) {
+        System.out.print("Patient ID: ");
+        String patientId = input.nextLine().trim();
+        System.out.print("Referring professional ID: ");
+        String referringId = input.nextLine().trim();
+        System.out.print("Requested specialty name (blank for none): ");
+        String specialtyName = input.nextLine().trim();
+        System.out.print("Requested professional ID (blank for none): ");
+        String requestedId = input.nextLine().trim();
+        System.out.print("Clinical reason: ");
+        String reason = input.nextLine().trim();
+        System.out.print("Priority (ROUTINE/URGENT, blank = ROUTINE): ");
+        String priority = input.nextLine().trim();
+
+        Specialty specialty = specialtyName.isBlank() ? null
+            : new Specialty("SPEC-" + specialtyName.toUpperCase(), specialtyName, "");
+
+        Referral referral = terminal.createReferral(patientId, referringId, specialty, requestedId, reason, priority);
+
+        System.out.println("Created " + referral.referralId()
+            + " | type: " + referral.referralType()
+            + " | priority: " + referral.priority()
+            + " | status: " + referral.status());
+    }
+
+    // attach a referral to an appointment
+    private static void attachReferral(Terminal terminal, Scanner input) {
+        System.out.print("Appointment ID: ");
+        String appointmentId = input.nextLine().trim();
+        System.out.print("Referral ID: ");
+        String referralId = input.nextLine().trim();
+
+        terminal.attachReferral(appointmentId, referralId);
+        System.out.println("Referral " + referralId + " attached to " + appointmentId);
+    }
+
+    // display all appointments
+    private static void listAppointments(Terminal terminal) {
+        List<Appointment> all = terminal.appointments();
+
+        if (all.isEmpty()) {
+            System.out.println("No appointments");
+            return;
+        }
+
+        for (Appointment a : all) {
+            System.out.println(a.appointmentId() + " | " + a.patient().patientId()
+                    + " | " + a.dateTime() + " | " + a.serviceType()
+                    + " | " + a.status()
+                    + (a.referral() != null ? " | " + a.referral().referralId() : ""));
         }
     }
 }
