@@ -15,6 +15,7 @@ public final class Terminal {
     private final List<Patient> patients;
     private final List<HealthcareProfessional> professionals;
     private final List<Appointment> appointments = new ArrayList<>();
+    private final List<Referral> referrals = new ArrayList<>();
     private final List<Schedule> schedules;
     private final List<Resource> resources;
     private List<String> lastImportErrors = new ArrayList<>();
@@ -149,6 +150,53 @@ public final class Terminal {
         }
     }
 
+    // create a referral for a patient
+    public Referral createReferral(String patientId, String referringProfessionalId, Specialty requestedSpecialty, String requestedProfessionalId, String clinicalReason, String priority) {
+        Patient patient = null;
+        for (Patient p : patients) {
+            if (p.patientId().equals(patientId)) { patient = p; break; }
+        }
+        if (patient == null) throw new IllegalStateException("Patient not found");
+        HealthcareProfessional referring = findProfessional(referringProfessionalId);
+        HealthcareProfessional requested = (requestedProfessionalId == null || requestedProfessionalId.isBlank())
+                ? null : findProfessional(requestedProfessionalId);
+        Referral referral = new Referral("REF-" + (referrals.size() + 1), patient,
+                referring, requestedSpecialty, requested, clinicalReason, priority);
+        referrals.add(referral);
+        return referral;
+    }
+
+    // attach a referral to an existing appointment
+    public void attachReferral(String appointmentId, String referralId) {
+        Appointment appointment = findAppointment(appointmentId);
+        for (Referral r : referrals) {
+            if (r.referralId().equals(referralId)) {
+                appointment.attachReferral(r);
+                return;
+            }
+        }
+        throw new IllegalStateException("Referral not found");
+    }
+
+    public List<Referral> referrals() { return new ArrayList<>(referrals); }
+
+    public List<Appointment> appointments() { return new ArrayList<>(appointments); }
+
+    // find appointment by ID
+    private Appointment findAppointment(String appointmentId) {
+        for (Appointment a : appointments) {
+            if (a.appointmentId().equals(appointmentId)) return a;
+        }
+        throw new IllegalStateException("Appointment not found");
+    }
+
+    // find professional by ID
+    private HealthcareProfessional findProfessional(String professionalId) {
+        for (HealthcareProfessional p : professionals) {
+            if (p.professionalId().equals(professionalId)) return p;
+        }
+        throw new IllegalStateException("Professional not found: " + professionalId);
+    }    
 
     private InternalHealthcareProfessional findInternalProfessional(String professionalId) {
         for (HealthcareProfessional currentProfessional : professionals) {
