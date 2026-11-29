@@ -6,3 +6,8 @@
 *.class
 # Maven build output
 target/
+/iteration3/class-diagram/*.svg
+/iteration3/data-model/*.svg
+iteration3/*.sqlite
+iteration3/*.sqlite-wal
+iteration3/*.sqlite-shm

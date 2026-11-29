@@ -17,6 +17,9 @@ public final class Terminal {
     private final List<HealthcareProfessional> professionals;
     private final List<Appointment> appointments = new ArrayList<>();
     private final List<Referral> referrals = new ArrayList<>();
+    private final List<Consultation> consultations = new ArrayList<>();
+    private final List<WaitlistEntry> waitlistEntries = new ArrayList<>();
+    private final List<ClinicStaff> staff = new ArrayList<>();
     private final List<Schedule> schedules;
     private final List<Resource> resources;
     private List<String> lastImportErrors = new ArrayList<>();
@@ -24,10 +27,30 @@ public final class Terminal {
 
     public Terminal(List<Patient> patients, List<HealthcareProfessional> professionals,
                     List<Schedule> schedules, List<Resource> resources) {
+        this(patients, professionals, schedules, resources, List.of(), List.of());
+    }
+
+    public Terminal(List<Patient> patients, List<HealthcareProfessional> professionals,
+                    List<Schedule> schedules, List<Resource> resources,
+                    List<Referral> referrals, List<Appointment> appointments) {
+        this(patients, professionals, schedules, resources, referrals, appointments,
+                List.of(), List.of(), List.of());
+    }
+
+    public Terminal(List<Patient> patients, List<HealthcareProfessional> professionals,
+                    List<Schedule> schedules, List<Resource> resources,
+                    List<Referral> referrals, List<Appointment> appointments,
+                    List<Consultation> consultations, List<WaitlistEntry> waitlistEntries,
+                    List<ClinicStaff> staff) {
         this.patients = patients;
         this.professionals = new ArrayList<>(professionals);
         this.schedules = new ArrayList<>(schedules);
-        this.resources = resources;
+        this.resources = new ArrayList<>(resources);
+        this.referrals.addAll(referrals);
+        this.appointments.addAll(appointments);
+        this.consultations.addAll(consultations);
+        this.waitlistEntries.addAll(waitlistEntries);
+        this.staff.addAll(staff);
     }
 
     public Appointment requestAppointment(String patientId, String serviceType, LocalDateTime dateTime) {
@@ -77,6 +100,7 @@ public final class Terminal {
                 "APT-" + (appointments.size() + 1), patient, serviceType, dateTime, slot);
         appointment.confirm();
         slot.reserve(appointment);
+        for (Resource resource : resources) resource.allocate(appointment, 1);
         appointments.add(appointment);
         selectedAppointment = appointment;
         return appointment;
@@ -107,7 +131,6 @@ public final class Terminal {
         return professional.schedules().get(0).makeAvailability(from, to, pattern, start, end);
     }
 
-    // professionalId and specialty are optional filters (null or blank to ignore)
     public List<AppointmentSlot> searchAvailability(String professionalId, String specialty,
                                                     LocalDate from, LocalDate to) {
         LocalDateTime rangeStart = from.atStartOfDay();
@@ -125,7 +148,6 @@ public final class Terminal {
         return found;
     }
 
-    // Import professional availability from a CSV file, return number of slots imported
     public int importAvailabilityFromCSV(String filePath) {
         AvailabilityCsvImporter importer = new AvailabilityCsvImporter(professionals, schedules);
         lastImportErrors = new ArrayList<>();
@@ -138,12 +160,10 @@ public final class Terminal {
         }
     }
 
-    // Rows rejected by most recent import
     public List<String> lastImportErrors() {
         return new ArrayList<>(lastImportErrors);
     }
 
-    // Export all professional availability to CSV file, return number of rows written
     public int exportAvailabilityToCSV(String filePath) {
         try {
             return new AvailabilityCsvExporter(professionals).exportTo(filePath);
@@ -152,7 +172,6 @@ public final class Terminal {
         }
     }
 
-    // create a referral for a patient
     public Referral createReferral(String patientId, String referringProfessionalId, Specialty requestedSpecialty, String requestedProfessionalId, String clinicalReason, String priority) {
         Patient patient = null;
         for (Patient p : patients) {
@@ -168,7 +187,6 @@ public final class Terminal {
         return referral;
     }
 
-    // attach a referral to an existing appointment
     public void attachReferral(String appointmentId, String referralId) {
         Appointment appointment = findAppointment(appointmentId);
         for (Referral r : referrals) {
@@ -180,11 +198,17 @@ public final class Terminal {
         throw new IllegalStateException("Referral not found");
     }
 
+    public List<Patient> patients() { return new ArrayList<>(patients); }
+    public List<HealthcareProfessional> professionals() { return new ArrayList<>(professionals); }
+    public List<Schedule> schedules() { return new ArrayList<>(schedules); }
+    public List<Resource> resources() { return new ArrayList<>(resources); }
     public List<Referral> referrals() { return new ArrayList<>(referrals); }
+    public List<Consultation> consultations() { return new ArrayList<>(consultations); }
+    public List<WaitlistEntry> waitlistEntries() { return new ArrayList<>(waitlistEntries); }
+    public List<ClinicStaff> staff() { return new ArrayList<>(staff); }
 
     public List<Appointment> appointments() { return new ArrayList<>(appointments); }
 
-    // find appointment by ID
     private Appointment findAppointment(String appointmentId) {
         for (Appointment a : appointments) {
             if (a.appointmentId().equals(appointmentId)) return a;
@@ -192,7 +216,6 @@ public final class Terminal {
         throw new IllegalStateException("Appointment not found");
     }
 
-    // cancel an appointment and release its slot
     public Appointment cancelAppointment(String appointmentId) {
         Appointment appointment = findAppointment(appointmentId);
 
@@ -205,6 +228,7 @@ public final class Terminal {
         }
 
         appointment.cancel();
+        for (Resource resource : resources) resource.releaseFor(appointment);
         return appointment;
     }
 

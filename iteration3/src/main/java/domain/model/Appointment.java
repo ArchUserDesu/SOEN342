@@ -12,7 +12,8 @@ public final class Appointment {
     private String arrivalStatus = "NOT_ARRIVED";
     private final Patient patient;
     private AppointmentSlot slot;
-    private Referral referral; 
+    private Referral referral;
+    private String additionalNotes;
 
     public Appointment(String appointmentId, Patient patient, String serviceType,
                        LocalDateTime dateTime, AppointmentSlot slot) {
@@ -35,6 +36,21 @@ public final class Appointment {
     public boolean isEligibleForConsultation() { return status.equals("CONFIRMED") && arrivalStatus.equals("ARRIVED"); }
     public boolean isBillable() { return !patient.coverageType().equalsIgnoreCase("RAMQ"); }
     public void complete() { status = "COMPLETED"; }
+    public void complete(String notes) { additionalNotes = notes; complete(); }
+    public LocalDateTime startTime() { return slot.startTime(); }
+    public LocalDateTime endTime() { return slot.endTime(); }
+    public String additionalNotes() { return additionalNotes; }
+    public static Appointment restore(String id, Patient patient, String serviceType,
+            LocalDateTime dateTime, AppointmentSlot slot, String status,
+            LocalDateTime arrivalTime, String arrivalStatus, Referral referral, String notes) {
+        Appointment appointment = new Appointment(id, patient, serviceType, dateTime, slot);
+        appointment.status = status;
+        appointment.arrivalTime = arrivalTime;
+        appointment.arrivalStatus = arrivalStatus;
+        appointment.referral = referral;
+        appointment.additionalNotes = notes;
+        return appointment;
+    }
     public String appointmentId() { return appointmentId; }
     public LocalDateTime dateTime() { return dateTime; }
     public String status() { return status; }

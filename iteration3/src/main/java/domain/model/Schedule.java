@@ -31,7 +31,6 @@ public final class Schedule {
 
     public boolean allows(LocalDateTime start, LocalDateTime end) { return end.isAfter(start); }
 
-    // pattern: DAILY, MONTHLY (same day of month as from), or day name(s) such as "MONDAY" or "MONDAY,WEDNESDAY"
     public List<AppointmentSlot> makeAvailability(LocalDate from, LocalDate to, String pattern, LocalTime start, LocalTime end) {
         if (to.isBefore(from)) throw new IllegalArgumentException("End date must not be before start date");
         List<LocalDateTime[]> ranges = new ArrayList<>();
@@ -70,9 +69,14 @@ public final class Schedule {
 
     public AppointmentSlot addSlot(LocalDateTime start, LocalDateTime end) {
         if (!allows(start, end)) throw new IllegalArgumentException("Slot end must be after start");
-        AppointmentSlot slot = new AppointmentSlot("SLOT-" + (slots.size() + 1), start, end, this);
+        AppointmentSlot slot = new AppointmentSlot(scheduleId + "-SLOT-" + (slots.size() + 1), start, end, this);
         slots.add(slot);
         return slot;
+    }
+
+    public void restoreSlot(AppointmentSlot slot) {
+        if (slot.schedule() != this) throw new IllegalArgumentException("Wrong schedule");
+        slots.add(slot);
     }
 
     public String scheduleId() { return scheduleId; }

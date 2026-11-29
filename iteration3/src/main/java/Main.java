@@ -1,4 +1,6 @@
 import application.Terminal;
+import persistence.SqliteStore;
+import java.nio.file.Path;
 import domain.model.*;
 import infrastructure.ICal4jCalendarGateway;
 
@@ -10,13 +12,15 @@ import java.util.ArrayList;
 
 public class Main {
     public static void main(String[] args) {
-        Patient patient = new Patient("P001", "Emilie", "Lavoie", "LAVE99010101",
-                "RAMQ", LocalDate.of(1999, 1, 1), "514-555-0101");
-
-        // System starts fresh, professionals and schedules are loaded with "Import from CSV"
-        Terminal terminal = new Terminal(
-                List.of(patient), new ArrayList<>(), new ArrayList<>(),
-                List.of(new Resource(1)));
+        SqliteStore store = new SqliteStore(Path.of("appointments.sqlite"));
+        Terminal terminal = store.load();
+        if (terminal.patients().isEmpty()) {
+            Patient patient = new Patient("P001", "Emilie", "Lavoie", "LAVE99010101",
+                    "RAMQ", LocalDate.of(1999, 1, 1), "514-555-0101");
+            terminal = new Terminal(List.of(patient), new ArrayList<>(), new ArrayList<>(),
+                    List.of(new Resource(1)));
+            store.save(terminal);
+        }
 
         // configure the calendar export gateway
         terminal.setCalendarGateway(new ICal4jCalendarGateway());
@@ -40,14 +44,14 @@ public class Main {
             String choice = input.nextLine().trim();
             try {
                 switch (choice) {
-                    case "1": bookAppointment(terminal, patient, input); break;
+                    case "1": bookAppointment(terminal, input); store.save(terminal); break;
                     case "2": searchAvailability(terminal, input); break;
-                    case "3": importCsv(terminal, input); break;
+                    case "3": importCsv(terminal, input); store.save(terminal); break;
                     case "4": exportCsv(terminal, input); break;
-                    case "5": createReferral(terminal, input); break;
-                    case "6": attachReferral(terminal, input); break;
+                    case "5": createReferral(terminal, input); store.save(terminal); break;
+                    case "6": attachReferral(terminal, input); store.save(terminal); break;
                     case "7": listAppointments(terminal); break;
-                    case "8": cancelAppointment(terminal, input); break;
+                    case "8": cancelAppointment(terminal, input); store.save(terminal); break;
                     case "9": exportICal(terminal, input); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
@@ -58,10 +62,12 @@ public class Main {
         }
     }
 
-    private static void bookAppointment(Terminal terminal, Patient patient, Scanner input) {
+    private static void bookAppointment(Terminal terminal, Scanner input) {
         System.out.println("Available patients:");
-        System.out.println(patient.patientId() + " - "
-                + patient.firstName() + " " + patient.lastName());
+        for (Patient patient : terminal.patients()) {
+            System.out.println(patient.patientId() + " - "
+                    + patient.firstName() + " " + patient.lastName());
+        }
         System.out.print("Choose patient ID: ");
         String patientId = input.nextLine();
         System.out.print("Service type: ");
@@ -80,11 +86,7 @@ public class Main {
         LocalDateTime dateTime =
                 LocalDateTime.of(year, month, day, hour, minute);
 
-        try {
-            terminal.requestAppointment(patientId, serviceType, dateTime);
-        } catch (IllegalStateException error) {
-            System.out.println("Rejected: " + error.getMessage());
-        }
+        terminal.requestAppointment(patientId, serviceType, dateTime);
 
         List<Appointment> appointments =
                 terminal.getAppointmentsForPatient(patientId);
@@ -151,7 +153,6 @@ public class Main {
         }
     }
 
-    // create a referral
     private static void createReferral(Terminal terminal, Scanner input) {
         System.out.print("Patient ID: ");
         String patientId = input.nextLine().trim();
@@ -172,12 +173,10 @@ public class Main {
         Referral referral = terminal.createReferral(patientId, referringId, specialty, requestedId, reason, priority);
 
         System.out.println("Created " + referral.referralId()
-            + " | type: " + referral.referralType()
             + " | priority: " + referral.priority()
             + " | status: " + referral.status());
     }
 
-    // attach a referral to an appointment
     private static void attachReferral(Terminal terminal, Scanner input) {
         System.out.print("Appointment ID: ");
         String appointmentId = input.nextLine().trim();
@@ -188,7 +187,6 @@ public class Main {
         System.out.println("Referral " + referralId + " attached to " + appointmentId);
     }
 
-    // display all appointments
     private static void listAppointments(Terminal terminal) {
         List<Appointment> all = terminal.appointments();
 
@@ -205,7 +203,6 @@ public class Main {
         }
     }
 
-    // cancel an existing appointment 
     private static void cancelAppointment(Terminal terminal, Scanner input) {
         System.out.print("Appointment ID to cancel: ");
         String appointmentId = input.nextLine().trim();
