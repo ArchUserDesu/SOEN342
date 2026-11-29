@@ -248,6 +248,17 @@ public final class Terminal {
         return admin;
     }
 
+    // close and finalize an appointment, saving free-text additional notes
+    public Appointment completeAppointment(String appointmentId, String additionalNotes) {
+        Appointment appointment = findAppointment(appointmentId);
+        if (!appointment.isEligibleForConsultation()) {
+            throw new IllegalStateException(
+                    "Appointment cannot be finalized (it must be confirmed and the patient must have arrived)");
+        }
+        appointment.complete(additionalNotes == null ? "" : additionalNotes.trim());
+        return appointment;
+    }
+
     private Appointment findAppointment(String appointmentId) {
         for (Appointment a : appointments) {
             if (a.appointmentId().equals(appointmentId)) return a;

@@ -42,6 +42,7 @@ public class Main {
             System.out.println("9. Export appointments to iCalendar (.ics)");
             System.out.println("10. Register patient arrival");
             System.out.println("11. Make availability");
+            System.out.println("12. Finalize an appointment (with notes)");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -58,6 +59,7 @@ public class Main {
                     case "9": exportICal(terminal, input); break;
                     case "10": registerArrival(terminal, input); store.save(terminal); break;
                     case "11": makeAvailability(terminal, input); store.save(terminal); break;
+                    case "12": completeAppointment(terminal, input); store.save(terminal); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -204,7 +206,9 @@ public class Main {
             System.out.println(a.appointmentId() + " | " + a.patient().patientId()
                     + " | " + a.dateTime() + " | " + a.serviceType()
                     + " | " + a.status()
-                    + (a.referral() != null ? " | " + a.referral().referralId() : ""));
+                    + (a.referral() != null ? " | " + a.referral().referralId() : "")
+                    + (a.additionalNotes() == null || a.additionalNotes().isBlank()
+                            ? "" : " | Notes: " + a.additionalNotes()));
         }
     }
 
@@ -334,5 +338,15 @@ public class Main {
         for (AppointmentSlot slot : created) {
             System.out.println(slot.startTime() + " -> " + slot.endTime());
         }
+    }
+
+    private static void completeAppointment(Terminal terminal, Scanner input) {
+        System.out.print("Appointment ID to finalize: ");
+        String appointmentId = input.nextLine().trim();
+        System.out.print("Additional notes (fees, follow-up, prescriptions... free text): ");
+        String notes = input.nextLine();
+        Appointment a = terminal.completeAppointment(appointmentId, notes);
+        System.out.println(a.appointmentId() + " is now " + a.status()
+                + (a.additionalNotes().isBlank() ? "" : " | notes saved"));
     }
 }
