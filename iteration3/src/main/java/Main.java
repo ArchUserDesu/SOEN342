@@ -6,6 +6,7 @@ import infrastructure.ICal4jCalendarGateway;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Scanner;
 import java.util.ArrayList;
@@ -40,6 +41,7 @@ public class Main {
             System.out.println("8. Cancel an appointment");
             System.out.println("9. Export appointments to iCalendar (.ics)");
             System.out.println("10. Register patient arrival");
+            System.out.println("11. Make availability");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -55,6 +57,7 @@ public class Main {
                     case "8": cancelAppointment(terminal, input); store.save(terminal); break;
                     case "9": exportICal(terminal, input); break;
                     case "10": registerArrival(terminal, input); store.save(terminal); break;
+                    case "11": makeAvailability(terminal, input); store.save(terminal); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -295,5 +298,41 @@ public class Main {
         System.out.println("Arrival registered: " + a.appointmentId() + " | "
                 + a.arrivalStatus() + " at " + a.arrivalTime()
                 + " (activity record created)");
+    }
+
+    private static void makeAvailability(Terminal terminal, Scanner input) {
+        List<HealthcareProfessional> professionals = terminal.professionals();
+        if (professionals.isEmpty()) {
+            System.out.println("No professionals in the system yet. Import them from CSV first (option 3).");
+            return;
+        }
+        System.out.println("Professionals:");
+        for (HealthcareProfessional p : professionals) {
+            if (p instanceof InternalHealthcareProfessional) {
+                System.out.println(p.professionalId() + " - " + p.getDisplayName());
+            }
+        }
+        System.out.print("Professional ID: ");
+        String professionalId = input.nextLine().trim();
+        System.out.print("From date (yyyy-MM-dd): ");
+        LocalDate from = LocalDate.parse(input.nextLine().trim());
+        System.out.print("To date (yyyy-MM-dd): ");
+        LocalDate to = LocalDate.parse(input.nextLine().trim());
+        System.out.print("Repeat pattern (DAILY, MONTHLY, or weekdays like MONDAY,WEDNESDAY): ");
+        String pattern = input.nextLine().trim();
+        System.out.print("Start time (HH:mm): ");
+        LocalTime start = LocalTime.parse(input.nextLine().trim());
+        System.out.print("End time (HH:mm): ");
+        LocalTime end = LocalTime.parse(input.nextLine().trim());
+
+        List<AppointmentSlot> created = terminal.makeAvailability(professionalId, from, to, pattern, start, end);
+        if (created.isEmpty()) {
+            System.out.println("No dates matched that pattern in the range. Nothing was created.");
+            return;
+        }
+        System.out.println("Created " + created.size() + " availability slot(s):");
+        for (AppointmentSlot slot : created) {
+            System.out.println(slot.startTime() + " -> " + slot.endTime());
+        }
     }
 }
