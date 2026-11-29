@@ -22,10 +22,18 @@ public final class Patient {
         this.phoneNumber = phoneNumber;
     }
 
+    // search by patient ID, insurance number, date of birth (yyyy-MM-dd), phone number, or (partial) name
     public boolean matches(String searchCriteria) {
-        return patientId.equalsIgnoreCase(searchCriteria)
-                || firstName.equalsIgnoreCase(searchCriteria)
-                || lastName.equalsIgnoreCase(searchCriteria);
+        if (searchCriteria == null || searchCriteria.isBlank()) return false;
+        String q = searchCriteria.trim();
+        String lower = q.toLowerCase();
+        return patientId.equalsIgnoreCase(q)
+                || (insuranceNumber != null && insuranceNumber.equalsIgnoreCase(q))
+                || (dateOfBirth != null && dateOfBirth.toString().equals(q))
+                || (phoneNumber != null && phoneNumber.equals(q))
+                || (firstName != null && firstName.toLowerCase().contains(lower))
+                || (lastName != null && lastName.toLowerCase().contains(lower))
+                || ((firstName + " " + lastName).toLowerCase().contains(lower));
     }
 
     public String patientId() { return patientId; }

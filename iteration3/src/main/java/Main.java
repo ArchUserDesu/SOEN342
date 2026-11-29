@@ -39,6 +39,7 @@ public class Main {
             System.out.println("7. List all appointments");
             System.out.println("8. Cancel an appointment");
             System.out.println("9. Export appointments to iCalendar (.ics)");
+            System.out.println("10. Register patient arrival");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -53,6 +54,7 @@ public class Main {
                     case "7": listAppointments(terminal); break;
                     case "8": cancelAppointment(terminal, input); store.save(terminal); break;
                     case "9": exportICal(terminal, input); break;
+                    case "10": registerArrival(terminal, input); store.save(terminal); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -254,5 +256,44 @@ public class Main {
         } else {
             System.out.println("Exported " + count + " appointment(s) to " + path);
         }
+    }
+
+    private static void registerArrival(Terminal terminal, Scanner input) {
+        System.out.print("Search patient (insurance number, date of birth yyyy-MM-dd, phone or name): ");
+        String criteria = input.nextLine().trim();
+        List<Appointment> matches = terminal.searchTodaysAppointments(criteria);
+        if (matches.isEmpty()) {
+            System.out.println("No appointment found for today. Retry the search or return to the menu.");
+            return;
+        }
+        System.out.println("Today's matching appointments:");
+        for (Appointment a : matches) {
+            System.out.println(a.appointmentId() + " | " + a.patient().firstName() + " "
+                    + a.patient().lastName() + " | " + a.startTime().toLocalTime()
+                    + " | " + a.serviceType() + " | " + a.status()
+                    + " | arrival: " + a.arrivalStatus());
+        }
+        System.out.print("Appointment ID to check in: ");
+        String appointmentId = input.nextLine().trim();
+
+        // the selected appointment must be one of the search results
+        boolean found = false;
+        for (Appointment match : matches) {
+            if (match.appointmentId().equals(appointmentId)) { found = true; break; }
+        }
+        if (!found) {
+            System.out.println("Appointment not found in search results.");
+            return;
+        }
+
+        System.out.print("Confirm patient arrival? (y/n): ");
+        if (!input.nextLine().trim().equalsIgnoreCase("y")) {
+            System.out.println("Check-in cancelled. Nothing was changed.");
+            return;
+        }
+        Appointment a = terminal.registerArrival(appointmentId);
+        System.out.println("Arrival registered: " + a.appointmentId() + " | "
+                + a.arrivalStatus() + " at " + a.arrivalTime()
+                + " (activity record created)");
     }
 }

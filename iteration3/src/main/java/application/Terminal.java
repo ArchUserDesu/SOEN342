@@ -209,6 +209,45 @@ public final class Terminal {
 
     public List<Appointment> appointments() { return new ArrayList<>(appointments); }
 
+    // search today's non-cancelled appointments by patient info
+    // (insurance number, date of birth, phone number or name)
+    public List<Appointment> searchTodaysAppointments(String searchCriteria) {
+        if (searchCriteria == null || searchCriteria.isBlank()) {
+            throw new IllegalArgumentException("Enter at least one search criterion");
+        }
+        List<Appointment> matches = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+        for (Appointment a : appointments) {
+            if (a.status().equals("CANCELLED")) continue;
+            if (!a.startTime().toLocalDate().equals(today)) continue;
+            if (a.patient().matches(searchCriteria)) matches.add(a);
+        }
+        return matches;
+    }
+
+    // check a patient in (must be CONFIRMED, booked for today, not already arrived)
+    // and log the check-in as an activity record of the responsible staff member
+    public Appointment registerArrival(String appointmentId) {
+        Appointment appointment = findAppointment(appointmentId);
+        if (!appointment.isEligibleForCheckIn()) {
+            throw new IllegalStateException(
+                    "Appointment is not eligible for check-in (must be confirmed, today, and not already arrived)");
+        }
+        appointment.registerArrival(LocalDateTime.now());
+        administrativeStaff().logActivity("CHECK_IN", "APPOINTMENT", appointment.appointmentId());
+        return appointment;
+    }
+
+    // the administrative staff member performing actions (created on first use)
+    private AdministrativeStaff administrativeStaff() {
+        for (ClinicStaff member : staff) {
+            if (member instanceof AdministrativeStaff) return (AdministrativeStaff) member;
+        }
+        AdministrativeStaff admin = new AdministrativeStaff("STAFF-1", "Administrative Staff");
+        staff.add(admin);
+        return admin;
+    }
+
     private Appointment findAppointment(String appointmentId) {
         for (Appointment a : appointments) {
             if (a.appointmentId().equals(appointmentId)) return a;
