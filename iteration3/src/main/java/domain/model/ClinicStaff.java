@@ -15,9 +15,12 @@ public class ClinicStaff {
     }
     public boolean canAccess(String action) { return action != null && !action.isBlank(); }
     public ActivityRecord logActivity(String action, String targetId) {
+        return logActivity(action, "UNKNOWN", targetId);
+    }
+    public ActivityRecord logActivity(String action, String targetType, String targetId) {
         if (!canAccess(action)) throw new IllegalArgumentException("Action is required");
         ActivityRecord record = new ActivityRecord("ACT-" + staffId + "-" + (activityRecords.size() + 1),
-                LocalDateTime.now(), action, "UNKNOWN", targetId, "SUCCESS");
+                LocalDateTime.now(), action, targetType, targetId, "SUCCESS");
         activityRecords.add(record);
         return record;
     }

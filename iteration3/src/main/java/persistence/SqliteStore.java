@@ -8,6 +8,9 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 public final class SqliteStore {
     private final Path database;
@@ -25,8 +28,30 @@ public final class SqliteStore {
         return connection;
     }
 
+    // initialize the database tables using schema.sql
+    private void initializeDatabase(Connection connection) throws SQLException {
+        try (InputStream input = SqliteStore.class.getResourceAsStream("/schema.sql")) {
+            if (input == null) {
+                throw new IllegalStateException("schema.sql not found");
+            }
+
+            String schema = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+
+            try (Statement statement = connection.createStatement()) {
+                for (String sql : schema.split(";")) {
+                    if (!sql.isBlank()) {
+                        statement.execute(sql.trim());
+                    }
+                }
+            }
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not read database schema", error);
+        }
+    }
+
     public Terminal load() {
         try (Connection connection = connect()) {
+            initializeDatabase(connection);
             Map<String, Patient> patients = new LinkedHashMap<>();
             Map<String, HealthcareProfessional> professionals = new LinkedHashMap<>();
             Map<String, Specialty> specialties = new LinkedHashMap<>();
