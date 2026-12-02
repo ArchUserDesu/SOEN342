@@ -65,35 +65,45 @@ public final class Terminal {
             throw new IllegalStateException("Patient not found");
         }
 
-        InternalHealthcareProfessional professional = null;
+        // look at EVERY professional who offers the service, not just the first one
+        boolean serviceOffered = false;
+        List<AppointmentSlot> candidateSlots = new ArrayList<>();
         for (HealthcareProfessional currentProfessional : professionals) {
-            if (currentProfessional instanceof InternalHealthcareProfessional) {
-                InternalHealthcareProfessional internal =
-                        (InternalHealthcareProfessional) currentProfessional;
-                if (internal.canProvide(serviceType)) {
-                    professional = internal;
-                    break;
-                }
-            }
+            if (!(currentProfessional instanceof InternalHealthcareProfessional)) continue;
+            InternalHealthcareProfessional internal = (InternalHealthcareProfessional) currentProfessional;
+            if (!internal.canProvide(serviceType)) continue;
+            serviceOffered = true;
+            candidateSlots.addAll(internal.findAvailability(dateTime, dateTime));
         }
-        if (professional == null) {
-            throw new IllegalStateException("No professional provides this service");
+        if (!serviceOffered) {
+            throw new IllegalStateException("No professional provides the service \"" + serviceType
+                    + "\" (use a specialty name from the imported availabilities, e.g. Cardiology)");
         }
-
-        List<AppointmentSlot> availableSlots =
-                professional.findAvailability(dateTime, dateTime);
-        if (availableSlots.isEmpty()) {
-            throw new IllegalStateException("No available slot at the requested time");
+        if (candidateSlots.isEmpty()) {
+            throw new IllegalStateException("No available slot for " + serviceType + " at " + dateTime
+                    + " (use option 2 to search availability)");
         }
-        AppointmentSlot slot = availableSlots.get(0);
-
         if (resources.isEmpty()) {
             throw new IllegalStateException("No resources configured");
         }
-        for (Resource resource : resources) {
-            if (!resource.isAvailable(slot.startTime(), slot.endTime(), 1)) {
-                throw new IllegalStateException("Resource unavailable");
+
+        // take the first candidate slot whose required resources are also free
+        AppointmentSlot slot = null;
+        for (AppointmentSlot candidate : candidateSlots) {
+            boolean resourcesFree = true;
+            for (Resource resource : resources) {
+                if (!resource.isAvailable(candidate.startTime(), candidate.endTime(), 1)) {
+                    resourcesFree = false;
+                    break;
+                }
             }
+            if (resourcesFree) {
+                slot = candidate;
+                break;
+            }
+        }
+        if (slot == null) {
+            throw new IllegalStateException("A required resource is unavailable at that time");
         }
 
         Appointment appointment = new Appointment(
