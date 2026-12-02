@@ -34,7 +34,6 @@ public final class Appointment {
                 && arrivalStatus.equals("NOT_ARRIVED");
     }
     public boolean isEligibleForConsultation() { return status.equals("CONFIRMED") && arrivalStatus.equals("ARRIVED"); }
-    public boolean isBillable() { return !patient.coverageType().equalsIgnoreCase("RAMQ"); }
     public void complete() { status = "COMPLETED"; }
     public void complete(String notes) { additionalNotes = notes; complete(); }
     public LocalDateTime startTime() { return slot.startTime(); }
