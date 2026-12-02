@@ -43,6 +43,11 @@ public class Main {
             System.out.println("10. Register patient arrival");
             System.out.println("11. Make availability");
             System.out.println("12. Finalize an appointment (with notes)");
+            System.out.println("13. Record a consultation");
+            System.out.println("14. Request waitlist placement");
+            System.out.println("15. View waitlist");
+            System.out.println("16. Offer an appointment to a waitlisted patient");
+            System.out.println("17. Change waitlist priority");
             System.out.println("0. Exit");
             System.out.print("Choice: ");
             String choice = input.nextLine().trim();
@@ -60,6 +65,11 @@ public class Main {
                     case "10": registerArrival(terminal, input); store.save(terminal); break;
                     case "11": makeAvailability(terminal, input); store.save(terminal); break;
                     case "12": completeAppointment(terminal, input); store.save(terminal); break;
+                    case "13": recordConsultation(terminal, input); store.save(terminal); break;
+                    case "14": requestWaitlistPlacement(terminal, input); store.save(terminal); break;
+                    case "15": viewWaitlist(terminal); break;
+                    case "16": offerToWaitlistedPatient(terminal, input); store.save(terminal); break;
+                    case "17": changeWaitlistPriority(terminal, input); store.save(terminal); break;
                     case "0": running = false; break;
                     default: System.out.println("Invalid choice.");
                 }
@@ -218,6 +228,16 @@ public class Main {
 
         Appointment cancelled = terminal.cancelAppointment(appointmentId);
         System.out.println(cancelled.appointmentId() + " is now " + cancelled.status());
+
+        // the system identifies eligible waitlisted patients automatically
+        List<WaitlistEntry> eligible = terminal.eligibleWaitlistEntries(cancelled.slot());
+        if (eligible.isEmpty()) {
+            System.out.println("No eligible waitlisted patients for the freed slot.");
+        } else {
+            System.out.println("Eligible waitlisted patients for the freed slot (best priority first):");
+            printWaitlist(eligible);
+            System.out.println("Use option 16 to offer the slot " + cancelled.slot().slotId() + " by phone.");
+        }
     }
 
     // export appointments to an iCalendar file
@@ -348,5 +368,116 @@ public class Main {
         Appointment a = terminal.completeAppointment(appointmentId, notes);
         System.out.println(a.appointmentId() + " is now " + a.status()
                 + (a.additionalNotes().isBlank() ? "" : " | notes saved"));
+    }
+
+    private static void recordConsultation(Terminal terminal, Scanner input) {
+        System.out.print("Patient search (insurance number, date of birth, phone number or name): ");
+        List<Appointment> arrived = terminal.searchArrivedAppointments(input.nextLine().trim());
+        if (arrived.isEmpty()) {
+            System.out.println("No arrived appointment found for today.");
+            return;
+        }
+        for (Appointment a : arrived) {
+            System.out.println(a.appointmentId() + " | " + a.patient().firstName() + " " + a.patient().lastName()
+                    + " | " + a.startTime() + " | " + a.serviceType());
+        }
+        System.out.print("Appointment ID: ");
+        Consultation consultation = terminal.startConsultation(input.nextLine().trim());
+        System.out.println("Consultation " + consultation.consultationId() + " started.");
+
+        System.out.print("Observations: ");
+        String observations = input.nextLine();
+        System.out.print("Diagnoses: ");
+        String diagnoses = input.nextLine();
+        System.out.print("Treatment recommendations: ");
+        String treatment = input.nextLine();
+        System.out.print("Follow-up requirements: ");
+        String followup = input.nextLine();
+        terminal.recordClinicalInformation(consultation.consultationId(), observations, diagnoses, treatment, followup);
+        System.out.println("Clinical information recorded.");
+
+        System.out.print("End the consultation now? (y/n): ");
+        if (input.nextLine().trim().equalsIgnoreCase("y")) {
+            terminal.endConsultation(consultation.consultationId());
+            System.out.println("Consultation " + consultation.consultationId() + " is " + consultation.status()
+                    + ". Use option 12 to finalize the appointment.");
+        } else {
+            System.out.println("Consultation left in progress.");
+        }
+    }
+
+    private static void requestWaitlistPlacement(Terminal terminal, Scanner input) {
+        System.out.println("Available patients:");
+        for (Patient patient : terminal.patients()) {
+            System.out.println(patient.patientId() + " - " + patient.firstName() + " " + patient.lastName());
+        }
+        System.out.print("Patient ID: ");
+        String patientId = input.nextLine().trim();
+        System.out.print("Professional ID (blank for any): ");
+        String professionalId = input.nextLine().trim();
+        System.out.print("Specialty (blank for any): ");
+        String specialty = input.nextLine().trim();
+        System.out.print("From date (yyyy-MM-dd): ");
+        LocalDate from = LocalDate.parse(input.nextLine().trim());
+        System.out.print("To date (yyyy-MM-dd): ");
+        LocalDate to = LocalDate.parse(input.nextLine().trim());
+
+        WaitlistEntry entry = terminal.requestWaitlistPlacement(patientId, professionalId, specialty, from, to);
+        System.out.println("Waitlist entry " + entry.entryId() + " created with priority " + entry.priority() + ".");
+    }
+
+    private static void viewWaitlist(Terminal terminal) {
+        List<WaitlistEntry> entries = terminal.searchWaitlist(null);
+        if (entries.isEmpty()) {
+            System.out.println("The waitlist is empty.");
+            return;
+        }
+        printWaitlist(entries);
+    }
+
+    private static void printWaitlist(List<WaitlistEntry> entries) {
+        for (WaitlistEntry entry : entries) {
+            String target = entry.requestedProfessional() != null
+                    ? entry.requestedProfessional().getDisplayName() : entry.requestedSpecialty().name();
+            System.out.println(entry.entryId() + " | priority " + entry.priority() + " | "
+                    + entry.patient().firstName() + " " + entry.patient().lastName()
+                    + " (" + entry.patient().phoneNumber() + ") | " + target
+                    + " | " + entry.dateFrom() + " to " + entry.dateTo());
+        }
+    }
+
+    private static void offerToWaitlistedPatient(Terminal terminal, Scanner input) {
+        System.out.print("Slot ID to offer: ");
+        String slotId = input.nextLine().trim();
+        System.out.print("Waitlist entry ID (see option 15 or the cancel output): ");
+        String entryId = input.nextLine().trim();
+
+        AppointmentOffer offer = terminal.offerAppointment(entryId, slotId);
+        System.out.println("Offer " + offer.offerId() + " recorded. Call the patient at "
+                + offer.waitlistEntry().patient().phoneNumber() + ".");
+        System.out.print("Did the patient accept? (y/n): ");
+        boolean accepted = input.nextLine().trim().equalsIgnoreCase("y");
+
+        Appointment booked = terminal.respondToOffer(offer.offerId(), accepted);
+        if (booked != null) {
+            System.out.println("Appointment " + booked.appointmentId() + " booked for " + booked.startTime() + ".");
+            return;
+        }
+        System.out.println("Offer declined.");
+        System.out.print("Remove the patient from the waitlist? (y/n): ");
+        if (input.nextLine().trim().equalsIgnoreCase("y")) {
+            terminal.removeFromWaitlist(entryId);
+            System.out.println("Patient removed from the waitlist.");
+        }
+    }
+
+    private static void changeWaitlistPriority(Terminal terminal, Scanner input) {
+        viewWaitlist(terminal);
+        System.out.print("Waitlist entry ID: ");
+        String entryId = input.nextLine().trim();
+        System.out.print("New priority (1 = highest): ");
+        int priority = Integer.parseInt(input.nextLine().trim());
+        terminal.changeWaitlistPriority(entryId, priority);
+        System.out.println("Priority of " + entryId + " is now " + priority + ".");
     }
 }

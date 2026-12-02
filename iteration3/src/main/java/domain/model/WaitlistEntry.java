@@ -47,6 +47,7 @@ public final class WaitlistEntry {
 
     public void changePriority(int priority) { this.priority = priority; }
     public void remove() { status = "REMOVED"; }
+    public void fulfill() { status = "BOOKED"; }
     public AppointmentOffer createOffer(AppointmentSlot slot) {
         if (!isEligibleFor(slot)) throw new IllegalStateException("Slot is not eligible for this entry");
         AppointmentOffer offer = new AppointmentOffer("OFFER-" + entryId + "-" + (offers.size() + 1),

@@ -323,4 +323,225 @@ public final class Terminal {
         }
         return null;
     }
+
+    // ---- Record consultation ----
+
+    // today's confirmed appointments whose patient has arrived, matching patient info
+    public List<Appointment> searchArrivedAppointments(String searchCriteria) {
+        List<Appointment> arrived = new ArrayList<>();
+        for (Appointment a : searchTodaysAppointments(searchCriteria)) {
+            if (a.isEligibleForConsultation()) arrived.add(a);
+        }
+        return arrived;
+    }
+
+    public Consultation startConsultation(String appointmentId) {
+        Appointment appointment = findAppointment(appointmentId);
+        if (!appointment.isEligibleForConsultation()) {
+            throw new IllegalStateException(
+                    "Consultation cannot start (appointment must be confirmed and the patient must have arrived)");
+        }
+        for (Consultation existing : consultations) {
+            if (existing.appointment() == appointment) {
+                throw new IllegalStateException("A consultation already exists for this appointment");
+            }
+        }
+        Consultation consultation = new Consultation("CONS-" + (consultations.size() + 1),
+                LocalDateTime.now(), appointment, appointment.slot().schedule().professional());
+        consultations.add(consultation);
+        return consultation;
+    }
+
+    public ClinicalRecord recordClinicalInformation(String consultationId, String observations, String diagnoses,
+                                                    String treatmentRecommendations, String followupRequirements) {
+        Consultation consultation = findConsultation(consultationId);
+        String[] fields = {observations, diagnoses, treatmentRecommendations, followupRequirements};
+        boolean anyProvided = false;
+        for (int i = 0; i < fields.length; i++) {
+            fields[i] = fields[i] == null ? "" : fields[i].trim();
+            if (!fields[i].isEmpty()) anyProvided = true;
+        }
+        if (!anyProvided) {
+            throw new IllegalArgumentException("Enter at least one clinical field");
+        }
+        ClinicalRecord record = new ClinicalRecord(
+                "REC-" + consultationId + "-" + (consultation.clinicalRecords().size() + 1),
+                LocalDateTime.now(), fields[0], fields[1], fields[2], fields[3]);
+        consultation.recordClinicalInformation(record);
+        return record;
+    }
+
+    public Consultation endConsultation(String consultationId) {
+        Consultation consultation = findConsultation(consultationId);
+        consultation.endConsultation(LocalDateTime.now());
+        return consultation;
+    }
+
+    private Consultation findConsultation(String consultationId) {
+        for (Consultation c : consultations) {
+            if (c.consultationId().equals(consultationId)) return c;
+        }
+        throw new IllegalStateException("Consultation not found");
+    }
+
+    // ---- Waitlist ----
+
+    // professionalId and specialtyName are optional, but at least one is required
+    public WaitlistEntry requestWaitlistPlacement(String patientId, String professionalId, String specialtyName,
+                                                  LocalDate from, LocalDate to) {
+        Patient patient = null;
+        for (Patient p : patients) {
+            if (p.patientId().equals(patientId)) patient = p;
+        }
+        if (patient == null) throw new IllegalStateException("Patient not found");
+
+        boolean hasProfessional = professionalId != null && !professionalId.isBlank();
+        boolean hasSpecialty = specialtyName != null && !specialtyName.isBlank();
+        if (!hasProfessional && !hasSpecialty) {
+            throw new IllegalArgumentException("Select a professional or a specialty");
+        }
+        InternalHealthcareProfessional professional = null;
+        if (hasProfessional) {
+            professional = findInternalProfessional(professionalId.trim());
+            if (professional == null) throw new IllegalStateException("Professional not found");
+        }
+        Specialty specialty = null;
+        if (hasSpecialty) {
+            specialty = findSpecialty(specialtyName.trim());
+            if (specialty == null) throw new IllegalStateException("Unknown specialty: " + specialtyName.trim());
+        }
+        if (to.isBefore(from)) throw new IllegalArgumentException("End date must not be before start date");
+
+        if (!searchAvailability(hasProfessional ? professionalId.trim() : null,
+                hasSpecialty ? specialtyName.trim() : null, from, to).isEmpty()) {
+            throw new IllegalStateException(
+                    "Availability exists in the requested range; book an appointment instead of waitlisting");
+        }
+        int lowestPriority = 0;
+        for (WaitlistEntry entry : waitlistEntries) {
+            if (!entry.status().equals("WAITING")) continue;
+            if (entry.patient() == patient && entry.requestedProfessional() == professional
+                    && entry.requestedSpecialty() == specialty
+                    && entry.dateFrom().equals(from) && entry.dateTo().equals(to)) {
+                throw new IllegalStateException("Patient is already on the waitlist for this request");
+            }
+            lowestPriority = Math.max(lowestPriority, entry.priority());
+        }
+        WaitlistEntry entry = new WaitlistEntry("WL-" + (waitlistEntries.size() + 1), patient, professional,
+                specialty, from, to, lowestPriority + 1, LocalDateTime.now());
+        waitlistEntries.add(entry);
+        return entry;
+    }
+
+    // waiting entries a freed slot could be offered to, best priority (lowest number) first
+    public List<WaitlistEntry> eligibleWaitlistEntries(AppointmentSlot slot) {
+        List<WaitlistEntry> eligible = new ArrayList<>();
+        for (WaitlistEntry entry : waitlistEntries) {
+            if (entry.isEligibleFor(slot) && !hasPendingOffer(slot)) eligible.add(entry);
+        }
+        eligible.sort((a, b) -> a.priority() != b.priority()
+                ? Integer.compare(a.priority(), b.priority()) : a.createdAt().compareTo(b.createdAt()));
+        return eligible;
+    }
+
+    public List<WaitlistEntry> searchWaitlist(String searchCriteria) {
+        List<WaitlistEntry> matches = new ArrayList<>();
+        for (WaitlistEntry entry : waitlistEntries) {
+            if (!entry.status().equals("WAITING")) continue;
+            if (searchCriteria == null || searchCriteria.isBlank() || entry.patient().matches(searchCriteria)) {
+                matches.add(entry);
+            }
+        }
+        matches.sort((a, b) -> Integer.compare(a.priority(), b.priority()));
+        return matches;
+    }
+
+    // the offer itself is made to the patient by phone; the system records it
+    public AppointmentOffer offerAppointment(String entryId, String slotId) {
+        WaitlistEntry entry = findWaitlistEntry(entryId);
+        AppointmentSlot slot = findSlot(slotId);
+        if (hasPendingOffer(slot)) throw new IllegalStateException("This slot already has a pending offer");
+        return entry.createOffer(slot);
+    }
+
+    // accepted: books the appointment for the waitlisted patient; declined: returns null
+    public Appointment respondToOffer(String offerId, boolean accepted) {
+        for (WaitlistEntry entry : waitlistEntries) {
+            for (AppointmentOffer offer : entry.offers()) {
+                if (!offer.offerId().equals(offerId)) continue;
+                if (!accepted) {
+                    offer.decline();
+                    return null;
+                }
+                AppointmentSlot slot = offer.slot();
+                if (!slot.isAvailable()) throw new IllegalStateException("The slot is no longer available");
+                for (Resource resource : resources) {
+                    if (!resource.isAvailable(slot.startTime(), slot.endTime(), 1)) {
+                        throw new IllegalStateException("Resource unavailable");
+                    }
+                }
+                offer.accept();
+                String serviceType = entry.requestedSpecialty() != null ? entry.requestedSpecialty().name()
+                        : slot.schedule().professional().specialties().isEmpty() ? "Consultation"
+                        : slot.schedule().professional().specialties().get(0).name();
+                Appointment appointment = new Appointment("APT-" + (appointments.size() + 1),
+                        entry.patient(), serviceType, slot.startTime(), slot);
+                appointment.confirm();
+                slot.reserve(appointment);
+                for (Resource resource : resources) resource.allocate(appointment, 1);
+                appointments.add(appointment);
+                entry.fulfill();
+                return appointment;
+            }
+        }
+        throw new IllegalStateException("Offer not found");
+    }
+
+    public void changeWaitlistPriority(String entryId, int newPriority) {
+        if (newPriority < 1) throw new IllegalArgumentException("Priority must be 1 or greater (1 = highest)");
+        WaitlistEntry entry = findWaitlistEntry(entryId);
+        entry.changePriority(newPriority);
+    }
+
+    public void removeFromWaitlist(String entryId) {
+        findWaitlistEntry(entryId).remove();
+    }
+
+    private WaitlistEntry findWaitlistEntry(String entryId) {
+        for (WaitlistEntry entry : waitlistEntries) {
+            if (entry.entryId().equals(entryId) && entry.status().equals("WAITING")) return entry;
+        }
+        throw new IllegalStateException("Waitlist entry not found");
+    }
+
+    private boolean hasPendingOffer(AppointmentSlot slot) {
+        for (WaitlistEntry entry : waitlistEntries) {
+            for (AppointmentOffer offer : entry.offers()) {
+                if (offer.slot() == slot && offer.status().equals("PENDING")) return true;
+            }
+        }
+        return false;
+    }
+
+    private AppointmentSlot findSlot(String slotId) {
+        for (HealthcareProfessional p : professionals) {
+            if (!(p instanceof InternalHealthcareProfessional)) continue;
+            for (Schedule schedule : ((InternalHealthcareProfessional) p).schedules()) {
+                for (AppointmentSlot slot : schedule.slots()) {
+                    if (slot.slotId().equals(slotId)) return slot;
+                }
+            }
+        }
+        throw new IllegalStateException("Slot not found");
+    }
+
+    private Specialty findSpecialty(String name) {
+        for (HealthcareProfessional p : professionals) {
+            if (!(p instanceof InternalHealthcareProfessional)) continue;
+            for (Specialty specialty : ((InternalHealthcareProfessional) p).specialties()) {
+                if (specialty.name().equalsIgnoreCase(name)) return specialty;
+            }
+        }
+        return null;
+    }
 }
