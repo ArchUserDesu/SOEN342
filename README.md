@@ -73,16 +73,16 @@ Amélie,Tremblay,Dr.,Family Medicine,2026-11-02,09:00,09:30
 
 **3. Search for availability (option 2).** Enter a from date and a to date (`yyyy-MM-dd`) and a specialty, or leave the specialty blank for any. For the sample file, use `2026-11-02` to `2026-11-04` and `Cardiology`. The result lists professional, start and end time.
 
-**4. Book an appointment (option 1).** Enter `P001`, a specialty name from the table (for example `Cardiology`) and a date and time that matches a listed slot exactly (for example 2026, 11, 2, 10, 0). If nothing matches, the system explains why. Use option 2 to find a valid time. A date in the past is fine for booking, but see step 5 for arrival.
+**4. Book an appointment (option 1).** Enter `P001`, a specialty name from the table (for example `Cardiology`) and a date and time equal to a listed slot's start time (for example 2026, 11, 2, 10, 0). If nothing matches, the system explains why. Use option 2 to find a valid time. A date in the past is fine for booking, but see step 5 for arrival.
 
 **5. Test patient arrival (option 10) with an appointment for today.** Registering an arrival only works for an appointment dated **today**, and the sample CSV dates are fixed in 2026-11. Create availability for today with option 11:
 
 1. Choose option 11 and enter a professional ID, for example `PRO001`.
 2. From date and to date: today's date (`yyyy-MM-dd`).
 3. Repeat pattern: `DAILY`. (You can also use `MONTHLY`, or weekdays such as `MONDAY,WEDNESDAY`.)
-4. Start time and end time: a window that includes the time you will book, for example `09:00` and `17:00`.
-5. Book with option 1: patient `P001`, service type `Family Medicine` (the specialty of `PRO001`), today's year, month, day, and an hour and minute inside the window.
-6. Choose option 10, search the patient (insurance number `LAVE99010101`, or the name `Emilie` / `Lavoie`), pick the appointment ID and confirm with `y`.
+4. Start time and end time, for example `09:00` and `10:00`. Option 11 creates one slot per matching day that starts at the start time.
+5. Book with option 1: patient `P001`, service type `Family Medicine` (the specialty of `PRO001`), today's year, month, day, and **exactly the start time** of the slot (hour `9`, minute `0`). A time inside the window that is not the slot's start is rejected.
+6. Choose option 10, search the patient (insurance number `LAVE99010101`, or the name `Emilie` / `Lavoie`), then type the appointment ID it lists (for example `APT-2`) and confirm with `y`.
 
 **6. Continue the flow.** Record the consultation (13) for the arrived patient, then finalize the appointment with notes (12). Full typical flow: import the CSV (3) → make availability for today (11) → book (1) → register arrival (10) → record consultation (13) → finalize with notes (12).
 
