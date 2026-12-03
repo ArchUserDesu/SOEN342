@@ -48,7 +48,45 @@ First Name,Last Name,Title,Specialty,Date,Start,End
 Amélie,Tremblay,Dr.,Family Medicine,2026-11-02,09:00,09:30
 ```
 
-Typical flow: import the CSV (3) → book (1) → register arrival (10) → record consultation (13) → finalize with notes (12).
+## Quick start for testing
+
+**1. Load the professionals and availabilities.** Run option 3 and enter `availability_sample.csv` (it is in `iteration3/`). Professionals get their IDs in the order they appear in the file, and the specialty name is what you type as the "service type" when booking:
+
+| Professional ID | Professional | Specialty (use this exact name) | Sample availability |
+|---|---|---|---|
+| `PRO001` | Dr. Amélie Tremblay | Family Medicine | 2026-11-02, 09:00–10:00 (two 30-minute slots) |
+| `PRO002` | Dr. Marc Bouchard | Cardiology | 2026-11-02 10:00–11:00; 2026-11-04 14:00–15:00 |
+| `PRO003` | Nurse Practitioner Sophie Gagnon | Primary Care | 2026-11-02, 11:00–11:30 |
+| `PRO004` | Dr. Nadia Haddad | Dermatology | 2026-11-03, 13:00–14:00 (two 30-minute slots) |
+| `PRO005` | Dr. David Roy | Orthopedics | 2026-11-04, 08:00–08:45 |
+
+**2. Find where the IDs are shown.**
+
+| ID | Where to see it |
+|---|---|
+| Patient ID (`P001`) | Listed at the start of options 1 and 14 |
+| Professional ID (`PRO001`…) | Listed at the start of option 11 (and in the table above) |
+| Appointment ID (`APT-1`…) | Printed by option 7 (list all appointments), and by options 10, 12 and 13 when you search |
+| Referral ID (`REF-1`…) | Printed when you create a referral (option 5) |
+| Waitlist entry ID (`WL-1`…) | Printed by option 15 |
+| Slot ID | Printed by option 8 when a cancellation frees a slot |
+
+**3. Search for availability (option 2).** Enter a from date and a to date (`yyyy-MM-dd`) and a specialty, or leave the specialty blank for any. For the sample file, use `2026-11-02` to `2026-11-04` and `Cardiology`. The result lists professional, start and end time.
+
+**4. Book an appointment (option 1).** Enter `P001`, a specialty name from the table (for example `Cardiology`) and a date and time that matches a listed slot exactly (for example 2026, 11, 2, 10, 0). If nothing matches, the system explains why. Use option 2 to find a valid time. A date in the past is fine for booking, but see step 5 for arrival.
+
+**5. Test patient arrival (option 10) with an appointment for today.** Registering an arrival only works for an appointment dated **today**, and the sample CSV dates are fixed in 2026-11. Create availability for today with option 11:
+
+1. Choose option 11 and enter a professional ID, for example `PRO001`.
+2. From date and to date: today's date (`yyyy-MM-dd`).
+3. Repeat pattern: `DAILY`. (You can also use `MONTHLY`, or weekdays such as `MONDAY,WEDNESDAY`.)
+4. Start time and end time: a window that includes the time you will book, for example `09:00` and `17:00`.
+5. Book with option 1: patient `P001`, service type `Family Medicine` (the specialty of `PRO001`), today's year, month, day, and an hour and minute inside the window.
+6. Choose option 10, search the patient (insurance number `LAVE99010101`, or the name `Emilie` / `Lavoie`), pick the appointment ID and confirm with `y`.
+
+**6. Continue the flow.** Record the consultation (13) for the arrived patient, then finalize the appointment with notes (12). Full typical flow: import the CSV (3) → make availability for today (11) → book (1) → register arrival (10) → record consultation (13) → finalize with notes (12).
+
+**Waitlist test.** Option 14 only accepts a request when no availability exists in the requested range (for example `Cardiology` in December 2026). To see an offer: cancel a booked appointment (8), read the eligible waitlist entries it prints, then offer the slot with option 16.
 
 ## Architecture
 
